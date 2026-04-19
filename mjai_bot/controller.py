@@ -22,24 +22,31 @@ class Controller(object):
         bots_names = []
         # Get the current package folder
         current_dir = os.path.dirname(__file__)
-        for item in os.listdir(current_dir):
-            if item.startswith("__"):
+        search_roots = [
+            (current_dir, ""),
+            (os.path.join(current_dir, "models"), "models."),
+        ]
+        for root_dir, module_prefix in search_roots:
+            if not os.path.isdir(root_dir):
                 continue
-            if item == "base":
-                continue
-            dir_path = os.path.join(current_dir, item)
-            # Check if folder and has a bot.py file
-            if os.path.isdir(dir_path) and os.path.exists(os.path.join(dir_path, "bot.py")):
-                try:
-                    # Import the bot module using a relative import
-                    module = importlib.import_module(f".{item}.bot", package=__package__)
-                    if hasattr(module, "Bot"):
-                        bot_class = getattr(module, "Bot")
-                        bots.append(bot_class)
-                        bots_names.append(item)
-                except Exception as e:
-                    # Logging error or handling exception
-                    logger.error(f"Error importing bot from {item}: {e}")
+            for item in os.listdir(root_dir):
+                if item.startswith("__"):
+                    continue
+                if item == "base":
+                    continue
+                dir_path = os.path.join(root_dir, item)
+                # Check if folder and has a bot.py file
+                if os.path.isdir(dir_path) and os.path.exists(os.path.join(dir_path, "bot.py")):
+                    try:
+                        # Import the bot module using a relative import
+                        module = importlib.import_module(f".{module_prefix}{item}.bot", package=__package__)
+                        if hasattr(module, "Bot"):
+                            bot_class = getattr(module, "Bot")
+                            bots.append(bot_class)
+                            bots_names.append(item)
+                    except Exception as e:
+                        # Logging error or handling exception
+                        logger.error(f"Error importing bot from {item}: {e}")
         self.available_bots = bots
         self.available_bots_names = bots_names
         return bots

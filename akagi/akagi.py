@@ -35,6 +35,7 @@ from textual.widgets import (Button, Checkbox, Footer, Header, Input, Label, Sel
 from .logger import logger
 from .misc import TILE_2_UNICODE_ART_RICH, VERTICAL_RULE, EMPTY_VERTICAL_RULE, ADDITIONAL_THEMES
 from .libriichi_helper import meta_to_recommend
+from .browser_overlay import BrowserOverlayServer, build_overlay_payload, browser_overlay_state
 from mitm.client import Client
 from mjai_bot.bot import AkagiBot
 from mjai_bot.controller import Controller
@@ -46,6 +47,7 @@ mitm_client: Client = None
 mjai_controller: Controller = None
 mjai_bot: AkagiBot = None
 autoplay: AutoPlay = None
+browser_overlay_server: BrowserOverlayServer | None = None
 
 # ============================================= #
 #               Settings Screen                 #
@@ -1064,6 +1066,8 @@ class AkagiApp(App):
                 best_action.update_best_action(mjai_response)
                 recommendation: Recommendations = self.query_one("#recommendation")
                 recommendation.update_recommendation(mjai_response)
+                if browser_overlay_server is not None and browser_overlay_server.running:
+                    browser_overlay_state.set(build_overlay_payload(mjai_response, mjai_bot))
                 # ============================================= #
                 #             Autoplay and Actions              #
                 # ============================================= #
@@ -1189,11 +1193,13 @@ def main():
     """
     Main entry point for Akagi.
     """
-    global mitm_client, mjai_controller, mjai_bot, settings, autoplay
+    global mitm_client, mjai_controller, mjai_bot, settings, autoplay, browser_overlay_server
 
     logger.info("Starting Akagi...")
     logger.info(f"MITM Proxy: {settings.mitm.host}:{settings.mitm.port} ({settings.mitm.type})")
     mitm_client = Client()
+    browser_overlay_server = BrowserOverlayServer()
+    browser_overlay_server.start()
     logger.info(f"Starting MJAI controller")
     mjai_controller = Controller()
     mjai_bot = AkagiBot()
@@ -1208,5 +1214,7 @@ def main():
     except KeyboardInterrupt:
         logger.info("Stopping Akagi...")
     mitm_client.stop()
+    if browser_overlay_server is not None:
+        browser_overlay_server.stop()
     logger.info("Akagi stopped")
     sys.exit(0)
